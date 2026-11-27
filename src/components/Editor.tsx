@@ -81,6 +81,55 @@ export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCa
       });
       return;
     }
+    // Intro: la línea nueva mantiene la sangría y, si estabas en una lista, empieza con "- ".
+    // En un punto vacío, Intro quita la viñeta (para salir de la lista). ⇧ Intro = salto normal.
+    if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+      const el = e.currentTarget;
+      const { selectionStart: ini, selectionEnd: fin, value } = el;
+      const inicioLinea = value.lastIndexOf("\n", ini - 1) + 1;
+      const linea = value.slice(inicioLinea, value.indexOf("\n", ini) === -1 ? value.length : value.indexOf("\n", ini));
+      const m = linea.match(/^([ \t]*)([-*+]\s+)?/)!;
+      const sangria = m[1];
+      const vineta = m[2] ? m[2].trimEnd() + " " : "";
+      const prefijo = sangria + vineta;
+      if (!prefijo || ini < inicioLinea + m[0].length) return; // nada que copiar, o cursor dentro de la sangría
+      e.preventDefault();
+      if (vineta && !linea.slice(m[0].length).trim() && ini === fin) {
+        // Punto vacío: se queda la sangría pero sin viñeta.
+        const texto = value.slice(0, inicioLinea) + sangria + value.slice(inicioLinea + linea.length);
+        alCambiar(texto);
+        const pos = inicioLinea + sangria.length;
+        requestAnimationFrame(() => el.setSelectionRange(pos, pos));
+        return;
+      }
+      const texto = value.slice(0, ini) + "\n" + prefijo + value.slice(fin);
+      alCambiar(texto);
+      const pos = ini + 1 + prefijo.length;
+      requestAnimationFrame(() => el.setSelectionRange(pos, pos));
+      return;
+    }
+
+    // ⌘ ←: primero al principio del texto (tras la sangría y la viñeta); si ya estás ahí, al inicio de la línea
+    // (y si vuelves a pulsar, otra vez al texto, como en VS Code). Con ⇧ selecciona.
+    if (e.key === "ArrowLeft" && e.metaKey && !e.altKey && !e.ctrlKey) {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const { selectionStart: ini, selectionEnd: fin, selectionDirection, value } = el;
+      const cursor = e.shiftKey && selectionDirection !== "backward" ? fin : ini;
+      const inicioLinea = value.lastIndexOf("\n", cursor - 1) + 1;
+      const finLinea = value.indexOf("\n", cursor) === -1 ? value.length : value.indexOf("\n", cursor);
+      const linea = value.slice(inicioLinea, finLinea);
+      const inicioTexto = inicioLinea + linea.match(/^[ \t]*([-*+]\s+|#{1,6}\s+|>\s?)?/)![0].length;
+      const destino = cursor === inicioTexto ? inicioLinea : inicioTexto;
+      if (e.shiftKey) {
+        const ancla = selectionDirection === "backward" ? fin : ini;
+        el.setSelectionRange(Math.min(ancla, destino), Math.max(ancla, destino), destino < ancla ? "backward" : "forward");
+      } else {
+        el.setSelectionRange(destino, destino);
+      }
+      return;
+    }
+
     if (e.key !== "Tab") return;
     e.preventDefault();
     const el = e.currentTarget;

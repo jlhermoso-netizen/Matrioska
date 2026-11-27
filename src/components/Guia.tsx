@@ -25,6 +25,8 @@ const FILAS: Fila[] = [
 const ATAJOS = [
   ["Tab / ⇧ Tab", "Bajar o subir de nivel la línea"],
   ["⌥ ↑ / ⌥ ↓", "Mover la línea (con lo que cuelga de ella)"],
+  ["Intro", "Nueva línea al mismo nivel (⇧ Intro: salto normal)"],
+  ["⌘ ←", "Al principio del texto; otra vez, al inicio de la línea"],
   ["Clic en una caja", "Saltar a esa línea del texto"],
   ["⌘ /", "Abrir o cerrar esta guía"],
 ];
