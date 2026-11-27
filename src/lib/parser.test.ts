@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { parsear } from "./parser";
+
+const ejemplo = `# Tema 3 · La atribución
+
+## Heider
+- Atribución interna
+- Atribución externa
+
+## Kelley
+- Consenso
+  - Si todos lo hacen
+- Distintividad
+> Ojo: sale mucho en examen
+`;
+
+describe("parsear", () => {
+  it("lee el título y las cajas de nivel 1", () => {
+    const e = parsear(ejemplo);
+    expect(e.titulo).toBe("Tema 3 · La atribución");
+    expect(e.raiz.map((n) => n.texto)).toEqual(["Heider", "Kelley"]);
+  });
+
+  it("cuelga las listas debajo de su título, respetando la sangría", () => {
+    const kelley = parsear(ejemplo).raiz[1];
+    expect(kelley.hijos.map((n) => n.texto)).toEqual(["Consenso", "Distintividad"]);
+    expect(kelley.hijos[0].hijos[0].texto).toBe("Si todos lo hacen");
+    expect(kelley.hijos[0].hijos[0].nivel).toBe(3);
+  });
+
+  it("asigna las notas a la caja anterior", () => {
+    const kelley = parsear(ejemplo).raiz[1];
+    expect(kelley.hijos[1].notas).toEqual(["Ojo: sale mucho en examen"]);
+  });
+
+  it("no deja huecos si se salta un nivel", () => {
+    const e = parsear("## A\n#### C");
+    expect(e.raiz[0].hijos[0].nivel).toBe(2);
+  });
+});

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Icono de Matrioska: tres muñecas en fila, de mayor a menor">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1F4E79"></rect>
+  <g transform="translate(745 760) scale(0.42) translate(-512 -800)">
+    <circle cx="512" cy="330" r="120" fill="#A9CBEA"></circle>
+    <ellipse cx="512" cy="595" rx="230" ry="205" fill="#A9CBEA"></ellipse>
+    <rect x="422" y="520" width="180" height="170" rx="44" fill="#FFFFFF"></rect>
+    <circle cx="512" cy="340" r="80" fill="#F6D7BF"></circle>
+    <circle cx="484" cy="330" r="11" fill="#1F4E79"></circle>
+    <circle cx="540" cy="330" r="11" fill="#1F4E79"></circle>
+    <circle cx="470" cy="366" r="13" fill="#E8834A" opacity="0.55"></circle>
+    <circle cx="554" cy="366" r="13" fill="#E8834A" opacity="0.55"></circle>
+  </g>
+  <g transform="translate(595 760) scale(0.58) translate(-512 -800)">
+    <circle cx="512" cy="330" r="120" fill="#F3E6D0"></circle>
+    <ellipse cx="512" cy="595" rx="230" ry="205" fill="#F3E6D0"></ellipse>
+    <rect x="422" y="520" width="180" height="170" rx="44" fill="#E8834A"></rect>
+    <circle cx="512" cy="340" r="80" fill="#F6D7BF"></circle>
+    <circle cx="484" cy="330" r="11" fill="#1F4E79"></circle>
+    <circle cx="540" cy="330" r="11" fill="#1F4E79"></circle>
+    <circle cx="470" cy="366" r="13" fill="#E8834A" opacity="0.55"></circle>
+    <circle cx="554" cy="366" r="13" fill="#E8834A" opacity="0.55"></circle>
+  </g>
+  <g transform="translate(380 760) scale(0.78) translate(-512 -800)">
+    <circle cx="512" cy="330" r="120" fill="#E8834A"></circle>
+    <ellipse cx="512" cy="595" rx="230" ry="205" fill="#E8834A"></ellipse>
+    <rect x="422" y="520" width="180" height="170" rx="44" fill="#F3E6D0"></rect>
+    <circle cx="512" cy="340" r="80" fill="#F6D7BF"></circle>
+    <circle cx="484" cy="330" r="11" fill="#1F4E79"></circle>
+    <circle cx="540" cy="330" r="11" fill="#1F4E79"></circle>
+    <circle cx="470" cy="366" r="13" fill="#E8834A" opacity="0.55"></circle>
+    <circle cx="554" cy="366" r="13" fill="#E8834A" opacity="0.55"></circle>
+  </g>
+</svg>
