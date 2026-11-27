@@ -15,7 +15,7 @@ App de escritorio para macOS para hacer esquemas de estudio en Markdown. Escribe
   - Detalle                     ← Tab (2 espacios) baja un nivel
 > Ojo: sale mucho en examen     ← nota dentro de la caja anterior
 
-**negrita** y *cursiva* también funcionan.
+**negrita** (⌘B), *cursiva* (⌘I) y ~~tachado~~ (⌘⇧X) también funcionan.
 ```
 
 ## Organización de los ficheros

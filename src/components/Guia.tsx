@@ -19,10 +19,15 @@ const FILAS: Fila[] = [
   { sintaxis: "⇥ - Subpunto", que: "Un nivel más adentro (Tab)", insercion: { tipo: "linea", prefijo: "  - ", ejemplo: "Subpunto" } },
   { sintaxis: "**negrita**", que: "Concepto clave", insercion: { tipo: "envolver", marca: "**", ejemplo: "negrita" } },
   { sintaxis: "*cursiva*", que: "Autor o término en otro idioma", insercion: { tipo: "envolver", marca: "*", ejemplo: "cursiva" } },
+  { sintaxis: "~~tachado~~", que: "Algo descartado o corregido", insercion: { tipo: "envolver", marca: "~~", ejemplo: "tachado" } },
   { sintaxis: "> Nota", que: "Ejemplo o aclaración", insercion: { tipo: "linea", prefijo: "> ", ejemplo: "Nota" } },
 ];
 
 const ATAJOS = [
+  ["⌘ B", "Negrita"],
+  ["⌘ I", "Cursiva"],
+  ["⌘ ⇧ X", "Tachado"],
+  ["⌘ Z / ⌘ ⇧ Z", "Deshacer / rehacer"],
   ["Tab / ⇧ Tab", "Bajar o subir de nivel la línea"],
   ["⌥ ↑ / ⌥ ↓", "Mover la línea (con lo que cuelga de ella)"],
   ["Intro", "Nueva línea al mismo nivel (⇧ Intro: salto normal)"],

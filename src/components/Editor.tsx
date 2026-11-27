@@ -15,7 +15,7 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, insertNewline } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { markdown } from "@codemirror/lang-markdown";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { tags } from "@lezer/highlight";
 import type { Insercion } from "./Guia";
 import { moverLinea } from "../lib/moverLineas";
@@ -147,7 +147,45 @@ const mover = (direccion: "arriba" | "abajo") => (view: EditorView) => {
   return true;
 };
 
+// ⌘B / ⌘I / ⌘⇧X: pone o quita **negrita**, *cursiva* o ~~tachado~~ en la selección.
+// Sin selección, mete las marcas y deja el cursor en medio para escribir.
+const alternarMarca = (marca: string) => (view: EditorView) => {
+  const { state } = view;
+  const tr = state.changeByRange((r) => {
+    const n = marca.length;
+    const antes = state.sliceDoc(r.from - n, r.from);
+    const despues = state.sliceDoc(r.to, r.to + n);
+    // Para la cursiva, que "**" de una negrita no cuente como marca de cursiva.
+    const esMarca = (lado: string, vecino: string) =>
+      lado === marca && (marca !== "*" || vecino !== "*" || state.sliceDoc(r.from - 3, r.from) === "***");
+    if (esMarca(antes, state.sliceDoc(r.from - n - 1, r.from - n)) && esMarca(despues, state.sliceDoc(r.to + n, r.to + n + 1))) {
+      // Marcas alrededor de la selección: se quitan.
+      return {
+        changes: [{ from: r.from - n, to: r.from }, { from: r.to, to: r.to + n }],
+        range: EditorSelection.range(r.from - n, r.to - n),
+      };
+    }
+    const sel = state.sliceDoc(r.from, r.to);
+    if (sel.length >= 2 * n && sel.startsWith(marca) && sel.endsWith(marca) && (marca !== "*" || !sel.startsWith("**") || sel.startsWith("***"))) {
+      // La selección incluye las marcas: se quitan.
+      return {
+        changes: { from: r.from, to: r.to, insert: sel.slice(n, -n) },
+        range: EditorSelection.range(r.from, r.to - 2 * n),
+      };
+    }
+    return {
+      changes: [{ from: r.from, insert: marca }, { from: r.to, insert: marca }],
+      range: EditorSelection.range(r.from + n, r.to + n),
+    };
+  });
+  view.dispatch(state.update(tr, { scrollIntoView: true, userEvent: "input.format" }));
+  return true;
+};
+
 const atajos = keymap.of([
+  { key: "Mod-b", run: alternarMarca("**") },
+  { key: "Mod-i", run: alternarMarca("*") },
+  { key: "Mod-Shift-x", run: alternarMarca("~~") },
   { key: "Tab", run: subirNivel, shift: bajarNivel },
   { key: "Enter", run: intro },
   { key: "Shift-Enter", run: insertNewline },
@@ -164,6 +202,7 @@ const resaltado = HighlightStyle.define([
   { tag: [tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: "#1F4E79", fontWeight: "600" },
   { tag: tags.strong, fontWeight: "700", color: "#1E1E1C" },
   { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
   { tag: tags.quote, color: "#5F5E58" },
   { tag: tags.processingInstruction, color: "#8C8B85" },
 ]);
@@ -194,7 +233,7 @@ export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCa
           history(),
           atajos,
           keymap.of([...teclasBase, ...historyKeymap]),
-          markdown(),
+          markdown({ base: markdownLanguage }),
           syntaxHighlighting(resaltado),
           EditorView.lineWrapping,
           sangriaColgante,
