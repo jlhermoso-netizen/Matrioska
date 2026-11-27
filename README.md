@@ -36,7 +36,7 @@ Al abrirla por primera vez eliges una carpeta (por ejemplo, dentro de tu carpeta
 
 - Guía de sintaxis con `⌘ /`.
 - Vista de mapa mental.
-- Editor con resaltado de sintaxis.
+- Más opciones de estilo en el editor.
 
 ## Instalar y ejecutar
 

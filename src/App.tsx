@@ -220,7 +220,7 @@ export default function App() {
         />
         {activo ? (
           <>
-            <Editor ref={editor} valor={texto} alCambiar={alCambiarTexto} nombre={nombreDe(activo)} />
+            <Editor key={activo} ref={editor} valor={texto} alCambiar={alCambiarTexto} nombre={nombreDe(activo)} />
             <section className="vista" aria-label="Vista de cajas">
               <VistaCajas esquema={esquema} plegarDesde={plegarDesde} alPulsar={(l) => editor.current?.irALinea(l)} />
             </section>

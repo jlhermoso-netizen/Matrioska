@@ -1,4 +1,22 @@
-import { forwardRef, useImperativeHandle, useRef } from "react";
+// Editor del esquema sobre CodeMirror 6.
+// Atajos propios: Tab/⇧Tab (nivel), Intro (mantiene sangría y viñeta), ⇧Intro (salto normal),
+// ⌘← (inicio del texto / inicio de la línea), ⌥↑/⌥↓ (mover línea con sus hijos).
+// Las líneas largas, al partirse, quedan alineadas con su texto (sangría colgante).
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { EditorSelection, EditorState, RangeSetBuilder, type Line } from "@codemirror/state";
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  keymap,
+  placeholder,
+  type DecorationSet,
+  type ViewUpdate,
+} from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, insertNewline } from "@codemirror/commands";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { markdown } from "@codemirror/lang-markdown";
+import { tags } from "@lezer/highlight";
 import type { Insercion } from "./Guia";
 import { moverLinea } from "../lib/moverLineas";
 
@@ -13,155 +31,241 @@ interface Props {
   nombre: string;
 }
 
-// Editor de texto plano. Tab mete dos espacios (bajar de nivel) y Mayús+Tab los quita.
+const RE_PREFIJO = /^([ \t]*)([-*+]\s+|#{1,6}\s+|>\s?)?/;
+const ancho = (s: string) => s.replace(/\t/g, "  ").length;
+
+// ---------- Sangría colgante: cada línea partida continúa a la altura de su texto ----------
+const sangriaColgante = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.construir(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged) this.decorations = this.construir(u.view);
+    }
+    construir(view: EditorView) {
+      const b = new RangeSetBuilder<Decoration>();
+      for (const { from, to } of view.visibleRanges) {
+        for (let pos = from; pos <= to; ) {
+          const linea = view.state.doc.lineAt(pos);
+          const n = ancho(linea.text.match(RE_PREFIJO)![0]);
+          if (n > 0) {
+            b.add(linea.from, linea.from, Decoration.line({
+              attributes: { style: `padding-left: calc(${n}ch + 6px); text-indent: -${n}ch` },
+            }));
+          }
+          pos = linea.to + 1;
+        }
+      }
+      return b.finish();
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
+
+// ---------- Comandos ----------
+const lineasSeleccionadas = (state: EditorState): Line[] => {
+  const vistas = new Set<number>();
+  const res: Line[] = [];
+  for (const r of state.selection.ranges) {
+    for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++) {
+      if (!vistas.has(n)) {
+        vistas.add(n);
+        res.push(state.doc.line(n));
+      }
+    }
+  }
+  return res;
+};
+
+const subirNivel = (view: EditorView) => {
+  const changes = lineasSeleccionadas(view.state).map((l) => ({ from: l.from, insert: "  " }));
+  view.dispatch(view.state.update({ changes, scrollIntoView: true, userEvent: "input.indent" }));
+  return true;
+};
+
+const bajarNivel = (view: EditorView) => {
+  const changes = lineasSeleccionadas(view.state).flatMap((l) => {
+    const m = l.text.match(/^( {1,2}|\t)/);
+    return m ? [{ from: l.from, to: l.from + m[0].length }] : [];
+  });
+  if (changes.length) view.dispatch(view.state.update({ changes, userEvent: "delete.dedent" }));
+  return true;
+};
+
+const intro = (view: EditorView) => {
+  const { state } = view;
+  const r = state.selection.main;
+  const linea = state.doc.lineAt(r.from);
+  const m = linea.text.match(/^([ \t]*)([-*+]\s+)?/)!;
+  const sangria = m[1];
+  const vineta = m[2] ? m[2].trimEnd() + " " : "";
+  if (!sangria && !vineta) return false; // salto normal
+  if (r.from < linea.from + m[0].length) return false; // cursor dentro de la sangría
+  if (vineta && r.empty && !linea.text.slice(m[0].length).trim()) {
+    // Punto vacío: quita la viñeta y deja la sangría.
+    view.dispatch({
+      changes: { from: linea.from, to: linea.to, insert: sangria },
+      selection: { anchor: linea.from + sangria.length },
+      userEvent: "delete",
+    });
+    return true;
+  }
+  const insertar = "\n" + sangria + vineta;
+  view.dispatch(state.update(state.replaceSelection(insertar), { scrollIntoView: true, userEvent: "input" }));
+  return true;
+};
+
+const inicioInteligente = (extender: boolean) => (view: EditorView) => {
+  const { state } = view;
+  const sel = state.selection.ranges.map((r) => {
+    const linea = state.doc.lineAt(r.head);
+    const inicioTexto = linea.from + linea.text.match(RE_PREFIJO)![0].length;
+    const destino = r.head === inicioTexto ? linea.from : inicioTexto;
+    return extender ? EditorSelection.range(r.anchor, destino) : EditorSelection.cursor(destino);
+  });
+  view.dispatch({ selection: EditorSelection.create(sel, state.selection.mainIndex), scrollIntoView: true });
+  return true;
+};
+
+const mover = (direccion: "arriba" | "abajo") => (view: EditorView) => {
+  const { state } = view;
+  const cabeza = state.selection.main.head;
+  const linea = state.doc.lineAt(cabeza);
+  const columna = cabeza - linea.from;
+  const r = moverLinea(state.doc.toString(), linea.number - 1, direccion);
+  if (!r) return true;
+  const lineas = r.texto.split("\n");
+  const pos = lineas.slice(0, r.linea).reduce((s, l) => s + l.length + 1, 0) + Math.min(columna, lineas[r.linea].length);
+  view.dispatch({
+    changes: { from: 0, to: state.doc.length, insert: r.texto },
+    selection: { anchor: pos },
+    scrollIntoView: true,
+    userEvent: "move.line",
+  });
+  return true;
+};
+
+const atajos = keymap.of([
+  { key: "Tab", run: subirNivel, shift: bajarNivel },
+  { key: "Enter", run: intro },
+  { key: "Shift-Enter", run: insertNewline },
+  { key: "Mod-ArrowLeft", run: inicioInteligente(false), shift: inicioInteligente(true) },
+  { key: "Alt-ArrowUp", run: mover("arriba") },
+  { key: "Alt-ArrowDown", run: mover("abajo") },
+]);
+
+// ⌘/ lo usa la app para la guía: lo quitamos del keymap por defecto (allí es "comentar").
+const teclasBase = defaultKeymap.filter((k) => k.key !== "Mod-/");
+
+// ---------- Aspecto ----------
+const resaltado = HighlightStyle.define([
+  { tag: [tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: "#1F4E79", fontWeight: "600" },
+  { tag: tags.strong, fontWeight: "700", color: "#1E1E1C" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.quote, color: "#5F5E58" },
+  { tag: tags.processingInstruction, color: "#8C8B85" },
+]);
+
+const tema = EditorView.theme({
+  "&": { height: "100%", fontSize: "14px", backgroundColor: "transparent", color: "#3D3C38" },
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: '"JetBrains Mono", "SF Mono", Menlo, monospace', lineHeight: "1.75" },
+  ".cm-content": { padding: "0 0 40vh", caretColor: "#1F4E79" },
+  ".cm-line": { padding: "0 6px 0 6px" },
+  ".cm-cursor": { borderLeftColor: "#1F4E79", borderLeftWidth: "2px" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": { backgroundColor: "#D5E3F1 !important" },
+  ".cm-placeholder": { color: "#A9A8A1" },
+});
+
 export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCambiar, nombre }, ref) {
-  const area = useRef<HTMLTextAreaElement>(null);
+  const contenedor = useRef<HTMLDivElement>(null);
+  const vista = useRef<EditorView | null>(null);
+  const alCambiarRef = useRef(alCambiar);
+  alCambiarRef.current = alCambiar;
+
+  useEffect(() => {
+    const view = new EditorView({
+      parent: contenedor.current!,
+      state: EditorState.create({
+        doc: valor,
+        extensions: [
+          history(),
+          atajos,
+          keymap.of([...teclasBase, ...historyKeymap]),
+          markdown(),
+          syntaxHighlighting(resaltado),
+          EditorView.lineWrapping,
+          sangriaColgante,
+          tema,
+          placeholder("# Título del tema\n\n## Primer bloque\n- Idea\n  - Detalle"),
+          EditorView.contentAttributes.of({ spellcheck: "true", lang: "es", "aria-label": "Editor de texto" }),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) alCambiarRef.current(u.state.doc.toString());
+          }),
+        ],
+      }),
+    });
+    vista.current = view;
+    view.focus();
+    return () => view.destroy();
+    // El editor se crea una vez por fichero (la app le pone key={ruta}).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Si el texto cambia desde fuera (no desde el propio editor), lo sincronizamos.
+  useEffect(() => {
+    const view = vista.current;
+    if (view && view.state.doc.toString() !== valor) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: valor } });
+    }
+  }, [valor]);
 
   useImperativeHandle(ref, () => ({
-    irALinea(linea) {
-      const el = area.current;
-      if (!el) return;
-      const lineas = el.value.split("\n");
-      const inicio = lineas.slice(0, linea).reduce((s, l) => s + l.length + 1, 0);
-      const fin = inicio + (lineas[linea]?.length ?? 0);
-      el.focus();
-      el.setSelectionRange(inicio, fin);
-      // Centra la línea en pantalla aproximando por la altura de línea.
-      const alto = parseFloat(getComputedStyle(el).lineHeight) || 24;
-      el.scrollTop = Math.max(0, linea * alto - el.clientHeight / 2);
+    irALinea(n) {
+      const view = vista.current;
+      if (!view) return;
+      const linea = view.state.doc.line(Math.min(n + 1, view.state.doc.lines));
+      view.dispatch({
+        selection: { anchor: linea.from, head: linea.to },
+        effects: EditorView.scrollIntoView(linea.from, { y: "center" }),
+      });
+      view.focus();
     },
     insertar(ins) {
-      const el = area.current;
-      if (!el) return;
-      const { selectionStart: ini, selectionEnd: fin, value } = el;
-      let texto: string;
-      let selIni: number;
-      let selFin: number;
+      const view = vista.current;
+      if (!view) return;
+      const { state } = view;
+      const r = state.selection.main;
       if (ins.tipo === "envolver") {
-        const elegido = value.slice(ini, fin) || ins.ejemplo;
-        texto = value.slice(0, ini) + ins.marca + elegido + ins.marca + value.slice(fin);
-        selIni = ini + ins.marca.length;
-        selFin = selIni + elegido.length;
+        const elegido = state.sliceDoc(r.from, r.to) || ins.ejemplo;
+        const desde = r.from + ins.marca.length;
+        view.dispatch({
+          changes: { from: r.from, to: r.to, insert: ins.marca + elegido + ins.marca },
+          selection: { anchor: desde, head: desde + elegido.length },
+        });
       } else {
         // Si la línea actual tiene texto, la nueva va debajo; si está vacía, se usa esa.
-        const inicioLinea = value.lastIndexOf("\n", ini - 1) + 1;
-        const finSalto = value.indexOf("\n", ini);
-        const finLinea = finSalto === -1 ? value.length : finSalto;
-        const vacia = !value.slice(inicioLinea, finLinea).trim();
-        const pos = vacia ? inicioLinea : finLinea;
-        const antes = vacia ? "" : "\n";
-        const recorte = vacia ? finLinea : pos;
-        texto = value.slice(0, pos) + antes + ins.prefijo + ins.ejemplo + value.slice(recorte);
-        selIni = pos + antes.length + ins.prefijo.length;
-        selFin = selIni + ins.ejemplo.length;
+        const linea = state.doc.lineAt(r.head);
+        const vacia = !linea.text.trim();
+        const insertar = (vacia ? "" : "\n") + ins.prefijo + ins.ejemplo;
+        const desde = vacia ? linea.from : linea.to;
+        const inicioEjemplo = desde + insertar.length - ins.ejemplo.length;
+        view.dispatch({
+          changes: { from: desde, to: linea.to, insert: insertar },
+          selection: { anchor: inicioEjemplo, head: inicioEjemplo + ins.ejemplo.length },
+          scrollIntoView: true,
+        });
       }
-      alCambiar(texto);
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(selIni, selFin);
-      });
+      view.focus();
     },
   }));
-
-  const alTeclear = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // ⌥↑ / ⌥↓: mueve la línea (con sus hijos) por encima o por debajo de su hermano.
-    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-      e.preventDefault();
-      const el = e.currentTarget;
-      const { selectionStart: ini, value } = el;
-      const linea = value.slice(0, ini).split("\n").length - 1;
-      const columna = ini - (value.lastIndexOf("\n", ini - 1) + 1);
-      const r = moverLinea(value, linea, e.key === "ArrowUp" ? "arriba" : "abajo");
-      if (!r) return;
-      alCambiar(r.texto);
-      requestAnimationFrame(() => {
-        const lineas = r.texto.split("\n");
-        const pos = lineas.slice(0, r.linea).reduce((s, l) => s + l.length + 1, 0) + Math.min(columna, lineas[r.linea].length);
-        el.setSelectionRange(pos, pos);
-      });
-      return;
-    }
-    // Intro: la línea nueva mantiene la sangría y, si estabas en una lista, empieza con "- ".
-    // En un punto vacío, Intro quita la viñeta (para salir de la lista). ⇧ Intro = salto normal.
-    if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
-      const el = e.currentTarget;
-      const { selectionStart: ini, selectionEnd: fin, value } = el;
-      const inicioLinea = value.lastIndexOf("\n", ini - 1) + 1;
-      const linea = value.slice(inicioLinea, value.indexOf("\n", ini) === -1 ? value.length : value.indexOf("\n", ini));
-      const m = linea.match(/^([ \t]*)([-*+]\s+)?/)!;
-      const sangria = m[1];
-      const vineta = m[2] ? m[2].trimEnd() + " " : "";
-      const prefijo = sangria + vineta;
-      if (!prefijo || ini < inicioLinea + m[0].length) return; // nada que copiar, o cursor dentro de la sangría
-      e.preventDefault();
-      if (vineta && !linea.slice(m[0].length).trim() && ini === fin) {
-        // Punto vacío: se queda la sangría pero sin viñeta.
-        const texto = value.slice(0, inicioLinea) + sangria + value.slice(inicioLinea + linea.length);
-        alCambiar(texto);
-        const pos = inicioLinea + sangria.length;
-        requestAnimationFrame(() => el.setSelectionRange(pos, pos));
-        return;
-      }
-      const texto = value.slice(0, ini) + "\n" + prefijo + value.slice(fin);
-      alCambiar(texto);
-      const pos = ini + 1 + prefijo.length;
-      requestAnimationFrame(() => el.setSelectionRange(pos, pos));
-      return;
-    }
-
-    // ⌘ ←: primero al principio del texto (tras la sangría y la viñeta); si ya estás ahí, al inicio de la línea
-    // (y si vuelves a pulsar, otra vez al texto, como en VS Code). Con ⇧ selecciona.
-    if (e.key === "ArrowLeft" && e.metaKey && !e.altKey && !e.ctrlKey) {
-      e.preventDefault();
-      const el = e.currentTarget;
-      const { selectionStart: ini, selectionEnd: fin, selectionDirection, value } = el;
-      const cursor = e.shiftKey && selectionDirection !== "backward" ? fin : ini;
-      const inicioLinea = value.lastIndexOf("\n", cursor - 1) + 1;
-      const finLinea = value.indexOf("\n", cursor) === -1 ? value.length : value.indexOf("\n", cursor);
-      const linea = value.slice(inicioLinea, finLinea);
-      const inicioTexto = inicioLinea + linea.match(/^[ \t]*([-*+]\s+|#{1,6}\s+|>\s?)?/)![0].length;
-      const destino = cursor === inicioTexto ? inicioLinea : inicioTexto;
-      if (e.shiftKey) {
-        const ancla = selectionDirection === "backward" ? fin : ini;
-        el.setSelectionRange(Math.min(ancla, destino), Math.max(ancla, destino), destino < ancla ? "backward" : "forward");
-      } else {
-        el.setSelectionRange(destino, destino);
-      }
-      return;
-    }
-
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    const { selectionStart: ini, selectionEnd: fin, value } = el;
-    const inicioLinea = value.lastIndexOf("\n", ini - 1) + 1;
-    const finSel = value.indexOf("\n", fin);
-    const finLinea = finSel === -1 ? value.length : finSel;
-    const bloque = value.slice(inicioLinea, finLinea);
-    const nuevo = e.shiftKey
-      ? bloque.replace(/^( {1,2}|\t)/gm, "")
-      : bloque.replace(/^/gm, "  ");
-    const texto = value.slice(0, inicioLinea) + nuevo + value.slice(finLinea);
-    alCambiar(texto);
-    const delta = nuevo.length - bloque.length;
-    requestAnimationFrame(() => {
-      const primera = e.shiftKey ? Math.max(inicioLinea, ini - (bloque.match(/^( {1,2}|\t)/)?.[0].length ?? 0)) : ini + 2;
-      el.setSelectionRange(ini === fin ? primera : inicioLinea, ini === fin ? primera : fin + delta);
-    });
-  };
 
   return (
     <section className="editor" aria-label="Editor de texto">
       <span className="etiqueta">Texto · {nombre}.md</span>
-      <textarea
-        ref={area}
-        value={valor}
-        onChange={(e) => alCambiar(e.target.value)}
-        onKeyDown={alTeclear}
-        spellCheck
-        lang="es"
-        placeholder={"# Título del tema\n\n## Primer bloque\n- Idea\n  - Detalle"}
-      />
+      <div className="editor-cm" ref={contenedor} />
     </section>
   );
 });
