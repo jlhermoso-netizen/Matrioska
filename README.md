@@ -30,7 +30,7 @@ Al abrirla por primera vez eliges una carpeta (por ejemplo, dentro de tu carpeta
 - Botones para plegar todo hasta el nivel 1, 2 o 3.
 - Aviso cuando una caja tiene demasiado texto (más de 20 palabras), para empujar a sintetizar.
 - Clic en una caja → salta a esa línea del texto.
-- Vista de mapa mental (⌘2) además de la de cajas (⌘1), con zoom.
+- Vista de mapa mental (⌘2) además de la de cajas (⌘1), con zoom y navegación con flechas (→ entra, ← vuelve, ↑↓ cambia de caja, Intro va al texto).
 - Ocultar el texto para ver solo el esquema (⌘E).
 - Guía de sintaxis y atajos con ⌘ /.
 - Guardado automático.

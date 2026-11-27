@@ -167,3 +167,6 @@ kbd { font: 500 12px var(--mono); background: var(--lateral); border-radius: 5px
 .mapa-plegar.plegada { background: var(--azul-claro); border-color: var(--azul-borde); font-weight: 600; }
 .mapa-nodo > .mapa-plegar + .mapa-hijos { padding-left: 22px; }
 .mapa-nodo > .mapa-plegar + .mapa-hijos::before { width: 22px; }
+.mapa-lienzo:focus { outline: none; }
+.mapa-etiqueta.seleccionada { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px #e8834a; }
+.mapa-etiqueta.raiz { cursor: default; }

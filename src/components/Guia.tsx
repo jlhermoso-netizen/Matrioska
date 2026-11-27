@@ -35,6 +35,9 @@ const ATAJOS = [
   ["Clic en una caja", "Saltar a esa línea del texto"],
   ["⌘ E", "Ocultar o mostrar el texto"],
   ["⌘ 1 / ⌘ 2", "Vista de cajas / mapa mental"],
+  ["Mapa: → / ←", "Entrar en la rama / volver al padre"],
+  ["Mapa: ↑ / ↓", "Cambiar de caja al mismo nivel"],
+  ["Mapa: Espacio / Intro", "Plegar o desplegar / ir al texto"],
   ["⌘ /", "Abrir o cerrar esta guía"],
 ];
 
