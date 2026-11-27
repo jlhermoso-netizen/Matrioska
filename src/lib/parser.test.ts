@@ -39,6 +39,26 @@ describe("parsear", () => {
   });
 });
 
+describe("hermanos con sangría", () => {
+  it("no anida dos puntos que tienen la misma sangría", () => {
+    const md = [
+      "## Introducción",
+      "  - Estereotipo",
+      "    - Estructuras",
+      "    - Lippmann (1922)",
+      "      - Imágenes en la mente",
+      "    - Bar-Tal",
+      "  - Estereotipia",
+    ].join("\n");
+    const intro = parsear(md).raiz[0];
+    expect(intro.hijos.map((n) => n.texto)).toEqual(["Estereotipo", "Estereotipia"]);
+    const est = intro.hijos[0];
+    expect(est.hijos.map((n) => n.texto)).toEqual(["Estructuras", "Lippmann (1922)", "Bar-Tal"]);
+    expect(est.hijos[1].hijos[0].texto).toBe("Imágenes en la mente");
+    expect(est.hijos[1].nivel).toBe(3);
+  });
+});
+
 describe("profundidad", () => {
   it("devuelve el nivel más profundo", () => {
     expect(profundidad(parsear(ejemplo).raiz)).toBe(3);

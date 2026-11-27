@@ -37,24 +37,25 @@ export function parsear(md: string): Esquema {
   const lineas = md.split(/\r?\n/);
   let titulo = "";
   const raiz: Nodo[] = [];
-  // Pila de ancestros abiertos: cada entrada es un nodo con su nivel.
-  const pila: Nodo[] = [];
-  // Nivel del último título, para colgar las listas debajo.
+  // Pila de ancestros abiertos. "bruto" es el nivel tal como se escribió (por títulos y sangría);
+  // "nodo.nivel" es el nivel visual, sin huecos. Se compara siempre por el bruto, porque si no
+  // dos hermanos con la misma sangría acaban anidados uno dentro del otro.
+  const pila: { nodo: Nodo; bruto: number }[] = [];
+  // Nivel bruto del último título, para colgar las listas debajo.
   let nivelTitulo = 0;
   let ultimo: Nodo | null = null;
 
-  const colgar = (nodo: Nodo) => {
-    while (pila.length && pila[pila.length - 1].nivel >= nodo.nivel) pila.pop();
-    const padre = pila[pila.length - 1];
+  const colgar = (nodo: Nodo, bruto: number) => {
+    while (pila.length && pila[pila.length - 1].bruto >= bruto) pila.pop();
+    const padre = pila[pila.length - 1]?.nodo;
     if (padre) {
-      // Si hay un salto de nivel (p. ej. de 1 a 3) lo ajustamos para no dejar huecos.
       nodo.nivel = padre.nivel + 1;
       padre.hijos.push(nodo);
     } else {
       nodo.nivel = 1;
       raiz.push(nodo);
     }
-    pila.push(nodo);
+    pila.push({ nodo, bruto });
     ultimo = nodo;
   };
 
@@ -71,16 +72,16 @@ export function parsear(md: string): Esquema {
         ultimo = null;
         return;
       }
-      const nodo: Nodo = { id: `n${i}`, texto: t[2].trim(), nivel: hashes - 1, hijos: [], notas: [], linea: i };
-      colgar(nodo);
-      nivelTitulo = nodo.nivel;
+      const bruto = hashes - 1;
+      colgar({ id: `n${i}`, texto: t[2].trim(), nivel: bruto, hijos: [], notas: [], linea: i }, bruto);
+      nivelTitulo = bruto;
       return;
     }
 
     const l = linea.match(RE_LISTA);
     if (l) {
-      const nivel = nivelTitulo + 1 + sangria(l[1]);
-      colgar({ id: `n${i}`, texto: l[2].trim(), nivel, hijos: [], notas: [], linea: i });
+      const bruto = nivelTitulo + 1 + sangria(l[1]);
+      colgar({ id: `n${i}`, texto: l[2].trim(), nivel: bruto, hijos: [], notas: [], linea: i }, bruto);
       return;
     }
 
@@ -94,7 +95,7 @@ export function parsear(md: string): Esquema {
     if (ultimo) {
       (ultimo as Nodo).texto += " " + linea.trim();
     } else {
-      colgar({ id: `n${i}`, texto: linea.trim(), nivel: 1, hijos: [], notas: [], linea: i });
+      colgar({ id: `n${i}`, texto: linea.trim(), nivel: 1, hijos: [], notas: [], linea: i }, 1);
     }
   });
 

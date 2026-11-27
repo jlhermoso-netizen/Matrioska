@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import type { Insercion } from "./Guia";
+import { moverLinea } from "../lib/moverLineas";
 
 export interface EditorRef {
   irALinea: (linea: number) => void;
@@ -63,6 +64,23 @@ export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCa
   }));
 
   const alTeclear = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // ⌥↑ / ⌥↓: mueve la línea (con sus hijos) por encima o por debajo de su hermano.
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const { selectionStart: ini, value } = el;
+      const linea = value.slice(0, ini).split("\n").length - 1;
+      const columna = ini - (value.lastIndexOf("\n", ini - 1) + 1);
+      const r = moverLinea(value, linea, e.key === "ArrowUp" ? "arriba" : "abajo");
+      if (!r) return;
+      alCambiar(r.texto);
+      requestAnimationFrame(() => {
+        const lineas = r.texto.split("\n");
+        const pos = lineas.slice(0, r.linea).reduce((s, l) => s + l.length + 1, 0) + Math.min(columna, lineas[r.linea].length);
+        el.setSelectionRange(pos, pos);
+      });
+      return;
+    }
     if (e.key !== "Tab") return;
     e.preventDefault();
     const el = e.currentTarget;

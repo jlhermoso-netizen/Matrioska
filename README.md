@@ -25,7 +25,7 @@ Al abrirla por primera vez eliges una carpeta (por ejemplo, dentro de tu carpeta
 ## Qué hace ya (v0.1)
 
 - Barra lateral con asignaturas y temas; crear esquemas y asignaturas nuevas.
-- Editor de texto con Tab / Mayús+Tab para subir y bajar de nivel.
+- Editor de texto con Tab / Mayús+Tab para subir y bajar de nivel, y ⌥↑ / ⌥↓ para mover una línea con sus hijos.
 - Vista de cajas anidadas en tiempo real; cada caja se pliega y despliega.
 - Botones para plegar todo hasta el nivel 1, 2 o 3.
 - Aviso cuando una caja tiene demasiado texto (más de 20 palabras), para empujar a sintetizar.
