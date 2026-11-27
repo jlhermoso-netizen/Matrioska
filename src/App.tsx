@@ -1,41 +1,72 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarraLateral } from "./components/BarraLateral";
 import { Editor, type EditorRef } from "./components/Editor";
+import { Guia } from "./components/Guia";
 import { VistaCajas } from "./components/VistaCajas";
 import {
   carpetaGuardada,
-  crearAsignatura,
+  crearCarpeta,
   crearEsquema,
   elegirCarpeta,
   guardar,
   leer,
-  leerCarpeta,
-  type Grupo,
+  leerArbol,
+  mover,
+  type Entrada,
 } from "./lib/archivos";
-import { parsear } from "./lib/parser";
+import { parsear, profundidad } from "./lib/parser";
 
 const CLAVE_ULTIMO = "matrioska.ultimo";
 const nombreDe = (ruta: string) => ruta.split("/").pop()!.replace(/\.md$/i, "");
 
+// ⌘ / abre la guía. En teclado español la "/" es ⇧7, así que aceptamos también ⌘⇧7.
+const esAtajoGuia = (e: KeyboardEvent) =>
+  (e.metaKey || e.ctrlKey) && (e.key === "/" || e.code === "Slash" || (e.shiftKey && e.code === "Digit7"));
+
 export default function App() {
   const [raiz, setRaiz] = useState<string | null>(carpetaGuardada());
-  const [grupos, setGrupos] = useState<Grupo[]>([]);
+  const [arbol, setArbol] = useState<Entrada[]>([]);
   const [activo, setActivo] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<"guardado" | "pendiente" | "error">("guardado");
   const [plegarDesde, setPlegarDesde] = useState<number | null>(null);
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const editor = useRef<EditorRef>(null);
   const pendiente = useRef<{ ruta: string; texto: string } | null>(null);
   const temporizador = useRef<number>();
 
   const esquema = useMemo(() => parsear(texto), [texto]);
+  const maxNivel = useMemo(() => profundidad(esquema.raiz), [esquema]);
+
+  // Si el esquema pierde niveles, el plegado elegido puede dejar de existir: volvemos a "Todo".
+  useEffect(() => {
+    if (plegarDesde !== null && plegarDesde >= maxNivel) setPlegarDesde(null);
+  }, [maxNivel, plegarDesde]);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (esAtajoGuia(e)) {
+        e.preventDefault();
+        setGuiaAbierta((a) => !a);
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = window.setTimeout(() => setAviso(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [aviso]);
 
   const refrescar = useCallback(async (carpeta: string) => {
     try {
-      setGrupos(await leerCarpeta(carpeta));
+      setArbol(await leerArbol(carpeta));
     } catch (e) {
       console.error(e);
-      setGrupos([]);
+      setArbol([]);
     }
   }, []);
 
@@ -95,14 +126,32 @@ export default function App() {
     }
   };
 
+  const moverEntrada = async (origen: string, destino: string) => {
+    if (!raiz) return;
+    await volcar();
+    try {
+      const nueva = await mover(origen, destino);
+      // Si lo movido es (o contiene) el fichero abierto, actualizamos su ruta.
+      if (activo && nueva !== origen && (activo === origen || activo.startsWith(origen + "/"))) {
+        const rutaActiva = nueva + activo.slice(origen.length);
+        setActivo(rutaActiva);
+        localStorage.setItem(CLAVE_ULTIMO, rutaActiva);
+      }
+      await refrescar(raiz);
+    } catch (e) {
+      console.error(e);
+      setAviso(e instanceof Error ? e.message : "No se pudo mover");
+    }
+  };
+
   if (!raiz) {
     return (
       <div className="bienvenida">
         <img src="/icon.svg" alt="" width={120} height={120} />
         <h1>Matrioska</h1>
         <p>
-          Elige la carpeta donde quieres guardar tus esquemas. Cada subcarpeta será una asignatura y cada
-          fichero <code>.md</code>, un tema.
+          Elige la carpeta donde quieres guardar tus esquemas. Dentro puedes organizarlos en carpetas como
+          quieras: por asignatura, por tema… Cada fichero <code>.md</code> es un esquema.
         </p>
         <button className="primario grande" onClick={cambiarCarpeta}>
           Elegir carpeta
@@ -111,13 +160,12 @@ export default function App() {
     );
   }
 
+  // Un botón por cada nivel que tenga hijos debajo, más "Todo". Crecen y menguan con el esquema.
   const niveles: { etiqueta: string; valor: number | null }[] = [
-    { etiqueta: "1", valor: 1 },
-    { etiqueta: "2", valor: 2 },
-    { etiqueta: "3", valor: 3 },
+    ...Array.from({ length: Math.max(0, maxNivel - 1) }, (_, i) => ({ etiqueta: String(i + 1), valor: i + 1 })),
     { etiqueta: "Todo", valor: null },
   ];
-  const grupoActivo = grupos.find((g) => g.ficheros.some((f) => f.ruta === activo));
+  const rutaRelativa = activo ? activo.slice(raiz.length + 1).replace(/\.md$/i, "").split("/").join(" / ") : "";
 
   return (
     <div className="app">
@@ -125,26 +173,27 @@ export default function App() {
         <div className="barra-izq">
           <img src="/icon.svg" alt="" width={26} height={26} />
           <span className="marca">Matrioska</span>
-          {activo && (
-            <span className="ruta">
-              {grupoActivo && grupoActivo.nombre !== "Sueltos" ? `${grupoActivo.nombre} / ` : ""}
-              {nombreDe(activo)}
-            </span>
-          )}
+          {activo && <span className="ruta">{rutaRelativa}</span>}
         </div>
         <div className="barra-der">
-          <div className="plegado" role="group" aria-label="Plegar hasta nivel">
-            <span>Plegar</span>
-            {niveles.map((n) => (
-              <button
-                key={n.etiqueta}
-                className={plegarDesde === n.valor ? "activo" : ""}
-                onClick={() => setPlegarDesde(n.valor)}
-              >
-                {n.etiqueta}
-              </button>
-            ))}
-          </div>
+          {activo && maxNivel > 1 && (
+            <div className="plegado" role="group" aria-label="Plegar hasta nivel">
+              <span>Plegar</span>
+              {niveles.map((n) => (
+                <button
+                  key={n.etiqueta}
+                  className={plegarDesde === n.valor ? "activo" : ""}
+                  onClick={() => setPlegarDesde(n.valor)}
+                  title={n.valor ? `Ver solo hasta el nivel ${n.valor}` : "Desplegar todo"}
+                >
+                  {n.etiqueta}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="boton-guia" onClick={() => setGuiaAbierta(true)}>
+            Guía <kbd>⌘ /</kbd>
+          </button>
           <span className={`estado ${estado}`}>
             {estado === "guardado" ? "Guardado" : estado === "pendiente" ? "Guardando…" : "Error al guardar"}
           </span>
@@ -153,18 +202,19 @@ export default function App() {
 
       <div className="cuerpo">
         <BarraLateral
-          grupos={grupos}
+          arbol={arbol}
           raiz={raiz}
           activo={activo}
           alAbrir={abrir}
           alCambiarCarpeta={cambiarCarpeta}
+          alMover={moverEntrada}
           alCrearEsquema={async (carpeta, nombre) => {
             const ruta = await crearEsquema(carpeta, nombre);
             await refrescar(raiz);
             abrir(ruta);
           }}
-          alCrearAsignatura={async (nombre) => {
-            await crearAsignatura(raiz, nombre);
+          alCrearCarpeta={async (carpeta, nombre) => {
+            await crearCarpeta(carpeta, nombre);
             refrescar(raiz);
           }}
         />
@@ -179,6 +229,14 @@ export default function App() {
           <div className="sin-fichero">Elige un esquema a la izquierda o crea uno nuevo.</div>
         )}
       </div>
+
+      {guiaAbierta && (
+        <Guia
+          alCerrar={() => setGuiaAbierta(false)}
+          alInsertar={(i) => (activo ? editor.current?.insertar(i) : setAviso("Abre un esquema para insertar"))}
+        />
+      )}
+      {aviso && <div className="toast" role="status">{aviso}</div>}
     </div>
   );
 }

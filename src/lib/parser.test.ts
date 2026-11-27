@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsear } from "./parser";
+import { parsear, profundidad } from "./parser";
 
 const ejemplo = `# Tema 3 · La atribución
 
@@ -36,5 +36,12 @@ describe("parsear", () => {
   it("no deja huecos si se salta un nivel", () => {
     const e = parsear("## A\n#### C");
     expect(e.raiz[0].hijos[0].nivel).toBe(2);
+  });
+});
+
+describe("profundidad", () => {
+  it("devuelve el nivel más profundo", () => {
+    expect(profundidad(parsear(ejemplo).raiz)).toBe(3);
+    expect(profundidad(parsear("# Solo título").raiz)).toBe(0);
   });
 });

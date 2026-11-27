@@ -16,7 +16,8 @@
         "width": 1360,
         "height": 860,
         "minWidth": 900,
-        "minHeight": 560
+        "minHeight": 560,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -25,7 +26,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "category": "Education",
     "icon": [
       "icons/32x32.png",

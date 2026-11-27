@@ -1,7 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
+import type { Insercion } from "./Guia";
 
 export interface EditorRef {
   irALinea: (linea: number) => void;
+  insertar: (i: Insercion) => void;
 }
 
 interface Props {
@@ -26,6 +28,37 @@ export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCa
       // Centra la línea en pantalla aproximando por la altura de línea.
       const alto = parseFloat(getComputedStyle(el).lineHeight) || 24;
       el.scrollTop = Math.max(0, linea * alto - el.clientHeight / 2);
+    },
+    insertar(ins) {
+      const el = area.current;
+      if (!el) return;
+      const { selectionStart: ini, selectionEnd: fin, value } = el;
+      let texto: string;
+      let selIni: number;
+      let selFin: number;
+      if (ins.tipo === "envolver") {
+        const elegido = value.slice(ini, fin) || ins.ejemplo;
+        texto = value.slice(0, ini) + ins.marca + elegido + ins.marca + value.slice(fin);
+        selIni = ini + ins.marca.length;
+        selFin = selIni + elegido.length;
+      } else {
+        // Si la línea actual tiene texto, la nueva va debajo; si está vacía, se usa esa.
+        const inicioLinea = value.lastIndexOf("\n", ini - 1) + 1;
+        const finSalto = value.indexOf("\n", ini);
+        const finLinea = finSalto === -1 ? value.length : finSalto;
+        const vacia = !value.slice(inicioLinea, finLinea).trim();
+        const pos = vacia ? inicioLinea : finLinea;
+        const antes = vacia ? "" : "\n";
+        const recorte = vacia ? finLinea : pos;
+        texto = value.slice(0, pos) + antes + ins.prefijo + ins.ejemplo + value.slice(recorte);
+        selIni = pos + antes.length + ins.prefijo.length;
+        selFin = selIni + ins.ejemplo.length;
+      }
+      alCambiar(texto);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(selIni, selFin);
+      });
     },
   }));
 

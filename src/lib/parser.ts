@@ -107,3 +107,10 @@ export function contarPalabras(texto: string): number {
 
 // Umbral a partir del cual una caja "va cargada" y la app sugiere resumir.
 export const LIMITE_PALABRAS = 20;
+
+// Nivel más profundo del esquema (0 si está vacío). Sirve para los botones de plegar.
+export function profundidad(nodos: Nodo[]): number {
+  let max = 0;
+  for (const n of nodos) max = Math.max(max, n.nivel, profundidad(n.hijos));
+  return max;
+}
