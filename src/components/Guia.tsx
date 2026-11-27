@@ -33,6 +33,8 @@ const ATAJOS = [
   ["Intro", "Nueva línea al mismo nivel (⇧ Intro: salto normal)"],
   ["⌘ ←", "Al principio del texto; otra vez, al inicio de la línea"],
   ["Clic en una caja", "Saltar a esa línea del texto"],
+  ["⌘ E", "Ocultar o mostrar el texto"],
+  ["⌘ 1 / ⌘ 2", "Vista de cajas / mapa mental"],
   ["⌘ /", "Abrir o cerrar esta guía"],
 ];
 

@@ -3,6 +3,7 @@ import { BarraLateral } from "./components/BarraLateral";
 import { Editor, type EditorRef } from "./components/Editor";
 import { Guia } from "./components/Guia";
 import { VistaCajas } from "./components/VistaCajas";
+import { VistaMapa } from "./components/VistaMapa";
 import {
   carpetaGuardada,
   crearCarpeta,
@@ -17,6 +18,23 @@ import {
 import { parsear, profundidad } from "./lib/parser";
 
 const CLAVE_ULTIMO = "matrioska.ultimo";
+const CLAVE_VISTA = "matrioska.vista";
+const CLAVE_TEXTO = "matrioska.textoVisible";
+
+const leerPref = (clave: string, defecto: string) => {
+  try {
+    return localStorage.getItem(clave) ?? defecto;
+  } catch {
+    return defecto;
+  }
+};
+const guardarPref = (clave: string, valor: string) => {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {
+    /* sin almacenamiento */
+  }
+};
 const nombreDe = (ruta: string) => ruta.split("/").pop()!.replace(/\.md$/i, "");
 
 // ⌘ / abre la guía. En teclado español la "/" es ⇧7, así que aceptamos también ⌘⇧7.
@@ -32,6 +50,11 @@ export default function App() {
   const [plegarDesde, setPlegarDesde] = useState<number | null>(null);
   const [guiaAbierta, setGuiaAbierta] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [vistaModo, setVistaModo] = useState<"cajas" | "mapa">(() => (leerPref(CLAVE_VISTA, "cajas") === "mapa" ? "mapa" : "cajas"));
+  const [textoVisible, setTextoVisible] = useState(() => leerPref(CLAVE_TEXTO, "1") === "1");
+
+  useEffect(() => guardarPref(CLAVE_VISTA, vistaModo), [vistaModo]);
+  useEffect(() => guardarPref(CLAVE_TEXTO, textoVisible ? "1" : "0"), [textoVisible]);
   const editor = useRef<EditorRef>(null);
   const pendiente = useRef<{ ruta: string; texto: string } | null>(null);
   const temporizador = useRef<number>();
@@ -49,6 +72,18 @@ export default function App() {
       if (esAtajoGuia(e)) {
         e.preventDefault();
         setGuiaAbierta((a) => !a);
+        return;
+      }
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() === "e") {
+        e.preventDefault();
+        setTextoVisible((v) => !v);
+      } else if (e.key === "1") {
+        e.preventDefault();
+        setVistaModo("cajas");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        setVistaModo("mapa");
       }
     };
     window.addEventListener("keydown", tecla);
@@ -144,6 +179,16 @@ export default function App() {
     }
   };
 
+  // Clic en una caja o rama: si el texto está oculto, se muestra y salta a la línea.
+  const irAlTexto = (linea: number) => {
+    if (!textoVisible) {
+      setTextoVisible(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => editor.current?.irALinea(linea)));
+    } else {
+      editor.current?.irALinea(linea);
+    }
+  };
+
   if (!raiz) {
     return (
       <div className="bienvenida">
@@ -176,6 +221,23 @@ export default function App() {
           {activo && <span className="ruta">{rutaRelativa}</span>}
         </div>
         <div className="barra-der">
+          {activo && (
+            <>
+              <button
+                className={`boton-texto${textoVisible ? "" : " apagado"}`}
+                onClick={() => setTextoVisible((v) => !v)}
+                aria-pressed={textoVisible}
+                title={textoVisible ? "Ocultar el texto (⌘E)" : "Mostrar el texto (⌘E)"}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="10" y1="4" x2="10" y2="20" /></svg>
+                {textoVisible ? "Ocultar texto" : "Mostrar texto"}
+              </button>
+              <div className="selector-vista" role="group" aria-label="Vista">
+                <button className={vistaModo === "cajas" ? "activo" : ""} onClick={() => setVistaModo("cajas")} title="Vista de cajas (⌘1)">Cajas</button>
+                <button className={vistaModo === "mapa" ? "activo" : ""} onClick={() => setVistaModo("mapa")} title="Mapa mental (⌘2)">Mapa</button>
+              </div>
+            </>
+          )}
           {activo && maxNivel > 1 && (
             <div className="plegado" role="group" aria-label="Plegar hasta nivel">
               <span>Plegar</span>
@@ -220,9 +282,13 @@ export default function App() {
         />
         {activo ? (
           <>
-            <Editor key={activo} ref={editor} valor={texto} alCambiar={alCambiarTexto} nombre={nombreDe(activo)} />
-            <section className="vista" aria-label="Vista de cajas">
-              <VistaCajas esquema={esquema} plegarDesde={plegarDesde} alPulsar={(l) => editor.current?.irALinea(l)} />
+            <Editor key={activo} ref={editor} valor={texto} alCambiar={alCambiarTexto} nombre={nombreDe(activo)} oculto={!textoVisible} />
+            <section className={`vista${vistaModo === "mapa" ? " vista-mapa" : ""}`} aria-label={vistaModo === "mapa" ? "Mapa mental" : "Vista de cajas"}>
+              {vistaModo === "mapa" ? (
+                <VistaMapa esquema={esquema} plegarDesde={plegarDesde} alPulsar={irAlTexto} />
+              ) : (
+                <VistaCajas esquema={esquema} plegarDesde={plegarDesde} alPulsar={irAlTexto} />
+              )}
             </section>
           </>
         ) : (

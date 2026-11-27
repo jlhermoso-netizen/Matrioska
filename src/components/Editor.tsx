@@ -29,6 +29,7 @@ interface Props {
   valor: string;
   alCambiar: (texto: string) => void;
   nombre: string;
+  oculto?: boolean;
 }
 
 const RE_PREFIJO = /^([ \t]*)([-*+]\s+|#{1,6}\s+|>\s?)?/;
@@ -218,7 +219,7 @@ const tema = EditorView.theme({
   ".cm-placeholder": { color: "#A9A8A1" },
 });
 
-export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCambiar, nombre }, ref) {
+export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCambiar, nombre, oculto = false }, ref) {
   const contenedor = useRef<HTMLDivElement>(null);
   const vista = useRef<EditorView | null>(null);
   const alCambiarRef = useRef(alCambiar);
@@ -261,6 +262,11 @@ export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCa
     }
   }, [valor]);
 
+  // Al volver a mostrarse, CodeMirror tiene que recalcular medidas.
+  useEffect(() => {
+    if (!oculto) vista.current?.requestMeasure();
+  }, [oculto]);
+
   useImperativeHandle(ref, () => ({
     irALinea(n) {
       const view = vista.current;
@@ -302,7 +308,7 @@ export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCa
   }));
 
   return (
-    <section className="editor" aria-label="Editor de texto">
+    <section className={`editor${oculto ? " oculto" : ""}`} aria-label="Editor de texto" aria-hidden={oculto}>
       <span className="etiqueta">Texto · {nombre}.md</span>
       <div className="editor-cm" ref={contenedor} />
     </section>
