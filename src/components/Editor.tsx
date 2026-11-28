@@ -200,23 +200,23 @@ const teclasBase = defaultKeymap.filter((k) => k.key !== "Mod-/");
 
 // ---------- Aspecto ----------
 const resaltado = HighlightStyle.define([
-  { tag: [tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: "#1F4E79", fontWeight: "600" },
-  { tag: tags.strong, fontWeight: "700", color: "#1E1E1C" },
+  { tag: [tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: "var(--acento)", fontWeight: "600" },
+  { tag: tags.strong, fontWeight: "700", color: "var(--texto)" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: tags.quote, color: "#5F5E58" },
-  { tag: tags.processingInstruction, color: "#8C8B85" },
+  { tag: tags.quote, color: "var(--texto-3)" },
+  { tag: tags.processingInstruction, color: "var(--texto-4)" },
 ]);
 
 const tema = EditorView.theme({
-  "&": { height: "100%", fontSize: "14px", backgroundColor: "transparent", color: "#3D3C38" },
+  "&": { height: "100%", fontSize: "14px", backgroundColor: "transparent", color: "var(--texto-2)" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: '"JetBrains Mono", "SF Mono", Menlo, monospace', lineHeight: "1.75" },
-  ".cm-content": { padding: "0 0 40vh", caretColor: "#1F4E79" },
+  ".cm-content": { padding: "0 0 40vh", caretColor: "var(--acento)" },
   ".cm-line": { padding: "0 6px 0 6px" },
-  ".cm-cursor": { borderLeftColor: "#1F4E79", borderLeftWidth: "2px" },
-  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": { backgroundColor: "#D5E3F1 !important" },
-  ".cm-placeholder": { color: "#A9A8A1" },
+  ".cm-cursor": { borderLeftColor: "var(--acento)", borderLeftWidth: "2px" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": { backgroundColor: "var(--seleccion) !important" },
+  ".cm-placeholder": { color: "var(--texto-4)" },
 });
 
 export const Editor = forwardRef<EditorRef, Props>(function Editor({ valor, alCambiar, nombre, oculto = false }, ref) {

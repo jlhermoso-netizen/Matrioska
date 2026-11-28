@@ -19,14 +19,14 @@ export function VistaCajas({ esquema, plegarDesde, alPulsar }: Props) {
   return (
     <div className="cajas">
       {esquema.titulo && <h1 className="cajas-titulo">{esquema.titulo}</h1>}
-      {esquema.raiz.map((n) => (
-        <Caja key={n.id} nodo={n} plegarDesde={plegarDesde} alPulsar={alPulsar} />
+      {esquema.raiz.map((n, i) => (
+        <Caja key={n.id} nodo={n} plegarDesde={plegarDesde} alPulsar={alPulsar} bloque={i} />
       ))}
     </div>
   );
 }
 
-function Caja({ nodo, plegarDesde, alPulsar }: { nodo: Nodo } & Omit<Props, "esquema">) {
+function Caja({ nodo, plegarDesde, alPulsar, bloque }: { nodo: Nodo; bloque?: number } & Omit<Props, "esquema">) {
   // Plegado manual de cada caja; el botón de nivel global lo sobreescribe al cambiar.
   const [abiertaManual, setAbiertaManual] = useState<boolean | null>(null);
   const [ultimoPlegado, setUltimoPlegado] = useState(plegarDesde);
@@ -46,7 +46,7 @@ function Caja({ nodo, plegarDesde, alPulsar }: { nodo: Nodo } & Omit<Props, "esq
     nodo.hijos.every((h) => !h.hijos.length && !h.notas.length && contarPalabras(h.texto) <= 6);
 
   return (
-    <div className={`caja nivel-${Math.min(nodo.nivel, 4)}${cargada ? " cargada" : ""}`}>
+    <div className={`caja nivel-${Math.min(nodo.nivel, 4)}${cargada ? " cargada" : ""}${bloque !== undefined ? ` bloque-${bloque % 6}` : ""}`}>
       <div className="caja-cabecera">
         {tieneHijos ? (
           <button

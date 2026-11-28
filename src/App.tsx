@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Apariencia, ESTILOS_MAPA, TEMAS, type EstiloMapa, type Tema } from "./components/Apariencia";
 import { BarraLateral } from "./components/BarraLateral";
 import { Editor, type EditorRef } from "./components/Editor";
 import { Guia } from "./components/Guia";
@@ -20,6 +21,9 @@ import { parsear, profundidad } from "./lib/parser";
 const CLAVE_ULTIMO = "matrioska.ultimo";
 const CLAVE_VISTA = "matrioska.vista";
 const CLAVE_TEXTO = "matrioska.textoVisible";
+const CLAVE_TEMA = "matrioska.tema";
+const CLAVE_ESTILO = "matrioska.estiloMapa";
+const CLAVE_BLOQUES = "matrioska.colorBloques";
 
 const leerPref = (clave: string, defecto: string) => {
   try {
@@ -52,6 +56,28 @@ export default function App() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [vistaModo, setVistaModo] = useState<"cajas" | "mapa">(() => (leerPref(CLAVE_VISTA, "cajas") === "mapa" ? "mapa" : "cajas"));
   const [textoVisible, setTextoVisible] = useState(() => leerPref(CLAVE_TEXTO, "1") === "1");
+
+  const [tema, setTema] = useState<Tema>(() => {
+    const t = leerPref(CLAVE_TEMA, "azul");
+    return (TEMAS.some((x) => x.id === t) ? t : "azul") as Tema;
+  });
+  const [estiloMapa, setEstiloMapa] = useState<EstiloMapa>(() => {
+    const e = leerPref(CLAVE_ESTILO, "clasico");
+    return (ESTILOS_MAPA.some((x) => x.id === e) ? e : "clasico") as EstiloMapa;
+  });
+  const [colorBloques, setColorBloques] = useState(() => leerPref(CLAVE_BLOQUES, "0") === "1");
+  const [aparienciaAbierta, setAparienciaAbierta] = useState(false);
+
+  // El tema y el color por bloque se aplican en <html> para que lo vea toda la app.
+  useEffect(() => {
+    document.documentElement.dataset.tema = tema;
+    guardarPref(CLAVE_TEMA, tema);
+  }, [tema]);
+  useEffect(() => {
+    document.documentElement.dataset.bloques = colorBloques ? "1" : "0";
+    guardarPref(CLAVE_BLOQUES, colorBloques ? "1" : "0");
+  }, [colorBloques]);
+  useEffect(() => guardarPref(CLAVE_ESTILO, estiloMapa), [estiloMapa]);
 
   useEffect(() => guardarPref(CLAVE_VISTA, vistaModo), [vistaModo]);
   useEffect(() => guardarPref(CLAVE_TEXTO, textoVisible ? "1" : "0"), [textoVisible]);
@@ -253,6 +279,31 @@ export default function App() {
               ))}
             </div>
           )}
+          <div className="apariencia-ancla">
+            <button
+              className={`boton-apariencia${aparienciaAbierta ? " activo" : ""}`}
+              onClick={() => setAparienciaAbierta((a) => !a)}
+              aria-label="Apariencia"
+              aria-expanded={aparienciaAbierta}
+              title="Apariencia: colores y estilo del mapa"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-7.9-9-7.9z" /><circle cx="7.5" cy="11.5" r="1.2" fill="currentColor" /><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor" /><circle cx="15" cy="7.8" r="1.2" fill="currentColor" /></svg>
+            </button>
+            {aparienciaAbierta && (
+              <Apariencia
+                tema={tema}
+                estiloMapa={estiloMapa}
+                colorBloques={colorBloques}
+                alCambiarTema={setTema}
+                alCambiarEstilo={(e) => {
+                  setEstiloMapa(e);
+                  setVistaModo("mapa");
+                }}
+                alCambiarBloques={setColorBloques}
+                alCerrar={() => setAparienciaAbierta(false)}
+              />
+            )}
+          </div>
           <button className="boton-guia" onClick={() => setGuiaAbierta(true)}>
             Guía <kbd>⌘ /</kbd>
           </button>
@@ -285,7 +336,7 @@ export default function App() {
             <Editor key={activo} ref={editor} valor={texto} alCambiar={alCambiarTexto} nombre={nombreDe(activo)} oculto={!textoVisible} />
             <section className={`vista${vistaModo === "mapa" ? " vista-mapa" : ""}`} aria-label={vistaModo === "mapa" ? "Mapa mental" : "Vista de cajas"}>
               {vistaModo === "mapa" ? (
-                <VistaMapa esquema={esquema} plegarDesde={plegarDesde} alPulsar={irAlTexto} />
+                <VistaMapa esquema={esquema} plegarDesde={plegarDesde} alPulsar={irAlTexto} estilo={estiloMapa} />
               ) : (
                 <VistaCajas esquema={esquema} plegarDesde={plegarDesde} alPulsar={irAlTexto} />
               )}

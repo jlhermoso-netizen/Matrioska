@@ -13,6 +13,7 @@ interface Props {
   esquema: Esquema;
   plegarDesde: number | null;
   alPulsar: (linea: number) => void;
+  estilo?: string;
 }
 
 const ZOOMS = [0.5, 0.65, 0.8, 1, 1.2, 1.4];
@@ -24,7 +25,7 @@ interface Info {
   profundidad: number;
 }
 
-export function VistaMapa({ esquema, plegarDesde, alPulsar }: Props) {
+export function VistaMapa({ esquema, plegarDesde, alPulsar, estilo = "clasico" }: Props) {
   const [zoom, setZoom] = useState(3);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const [sel, setSel] = useState<string | null>(null);
@@ -146,12 +147,12 @@ export function VistaMapa({ esquema, plegarDesde, alPulsar }: Props) {
     return <div className="vacio">Empieza a escribir y aquí aparecerá el mapa.</div>;
   }
 
-  const rama = (nodo: Nodo): React.ReactNode => {
+  const rama = (nodo: Nodo, indiceBloque?: number): React.ReactNode => {
     const abierta = estaAbierta(nodo);
     const tieneHijos = nodo.hijos.length > 0;
     const cargada = contarPalabras(nodo.texto) > LIMITE_PALABRAS;
     return (
-      <div className="mapa-rama" key={nodo.id}>
+      <div className={`mapa-rama${indiceBloque !== undefined ? ` bloque-${indiceBloque % 6}` : ""}`} key={nodo.id}>
         <div className="mapa-nodo">
           <div
             data-id={nodo.id}
@@ -182,7 +183,7 @@ export function VistaMapa({ esquema, plegarDesde, alPulsar }: Props) {
               {abierta ? "−" : nodo.hijos.length}
             </button>
           )}
-          {tieneHijos && abierta && <div className="mapa-hijos">{nodo.hijos.map(rama)}</div>}
+          {tieneHijos && abierta && <div className="mapa-hijos">{nodo.hijos.map((h) => rama(h))}</div>}
         </div>
       </div>
     );
@@ -205,7 +206,7 @@ export function VistaMapa({ esquema, plegarDesde, alPulsar }: Props) {
         aria-label="Mapa mental. Flechas para moverte, Intro para ir al texto"
         onMouseDown={(e) => e.target === e.currentTarget && setSel(null)}
       >
-        <div className="mapa" style={{ zoom: ZOOMS[zoom] } as React.CSSProperties}>
+        <div className="mapa" data-estilo={estilo} style={{ zoom: ZOOMS[zoom] } as React.CSSProperties}>
           <div className="mapa-nodo">
             <div
               data-id={RAIZ}
@@ -214,7 +215,7 @@ export function VistaMapa({ esquema, plegarDesde, alPulsar }: Props) {
             >
               {esquema.titulo || "Esquema"}
             </div>
-            {esquema.raiz.length > 0 && <div className="mapa-hijos">{esquema.raiz.map(rama)}</div>}
+            {esquema.raiz.length > 0 && <div className="mapa-hijos">{esquema.raiz.map((n, i) => rama(n, i))}</div>}
           </div>
         </div>
       </div>

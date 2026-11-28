@@ -32,6 +32,7 @@ Al abrirla por primera vez eliges una carpeta (por ejemplo, dentro de tu carpeta
 - Clic en una caja → salta a esa línea del texto.
 - Vista de mapa mental (⌘2) además de la de cajas (⌘1), con zoom y navegación con flechas (→ entra, ← vuelve, ↑↓ cambia de caja, Intro va al texto).
 - Ocultar el texto para ver solo el esquema (⌘E).
+- Apariencia: 6 gamas de colores (incluida una oscura), 4 estilos de mapa y opción de un color por bloque.
 - Guía de sintaxis y atajos con ⌘ /.
 - Guardado automático.
 
